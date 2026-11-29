@@ -1,0 +1,11 @@
+{
+  "currency": "INR",
+  "fee_per_ticket": 1000,
+  "coupon_discount": 0,
+  "legs": [
+    {"traveller": "Mummy", "origin": "IXR", "destination": "DMM", "from": "2026-12-24", "to": "2026-12-24"},
+    {"traveller": "Papa",  "origin": "IXR", "destination": "MED", "from": "2026-12-28", "to": "2026-12-28"},
+    {"traveller": "Papa",  "origin": "DMM", "destination": "IXR", "from": "2027-01-20", "to": "2027-01-30"},
+    {"traveller": "Mummy", "origin": "DXB", "destination": "IXR", "from": "2027-03-12", "to": "2027-03-16"}
+  ]
+}
