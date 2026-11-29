@@ -14,6 +14,7 @@ dev = ["pytest>=8", "respx>=0.21"]
 
 [project.scripts]
 flight-scan = "flight_scanner.cli:main"
+flight-trips = "flight_scanner.trips:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
