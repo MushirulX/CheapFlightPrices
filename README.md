@@ -19,10 +19,13 @@ Real fares come from the [Aviasales Data API](https://support.travelpayouts.com/
 export TRAVELPAYOUTS_TOKEN=your-token
 cheapflights check BOM DXB 2027-02 --below 150     # any day in February
 cheapflights check BOM DXB 2027-02-14              # one day
+cheapflights check BOM DXB 2027-02-14 --back 2027-02-21   # return trip
 cheapflights history BOM DXB 2027-02               # every price seen so far
 ```
 
-These are one-way fares other travellers found in roughly the last 48 hours, not a live search. Check the price before you get excited.
+Return prices cover the whole trip, and their history is kept apart from one-way prices.
+
+These are fares other travellers found in roughly the last 48 hours, not a live search. Check the price before you get excited.
 
 ## Watch several routes
 
@@ -59,6 +62,5 @@ pytest && ruff check .
 
 ## Next
 
-- Return trips
 - Email or Telegram alerts
 - A price chart per route

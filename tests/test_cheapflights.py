@@ -1,5 +1,6 @@
 import io
 import json
+import sqlite3
 import urllib.error
 from datetime import UTC, datetime, timedelta
 
@@ -112,3 +113,47 @@ def test_missing_token_is_a_clean_error(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("TRAVELPAYOUTS_TOKEN", raising=False)
     assert cli.main(["--db", str(tmp_path / "x.db"), "check", "BOM", "DXB", "2027-02"]) == 2
     assert "TRAVELPAYOUTS_TOKEN" in capsys.readouterr().err
+
+
+RETURN = Route("BOM", "DXB", "2027-02-14", back="2027-02-21")
+
+
+@pytest.mark.parametrize(
+    ("depart", "back"), [("2027-02-14", "2027-02-10"), ("2027-02", "2027-02-21")]
+)
+def test_route_rejects_bad_returns(depart, back):
+    with pytest.raises(ValueError, match="back"):
+        Route("BOM", "DXB", depart, back=back)
+
+
+def test_return_history_is_separate_from_one_way():
+    one_way = Route("BOM", "DXB", "2027-02-14")
+    with Store(":memory:") as store:
+        store.add("sample", RETURN, FARE)
+        assert store.history("sample", one_way) == []
+        assert len(store.history("sample", RETURN)) == 1
+
+
+def test_return_search_asks_for_and_keeps_only_return_fares(monkeypatch):
+    out = {"airline": "EK", "departure_at": "2027-02-14T06:00:00+05:30", "price": 90}
+    both = {**out, "price": 250, "return_at": "2027-02-21T18:00:00+04:00"}
+    seen = _answer(monkeypatch, {"success": True, "data": [out, both]})
+    assert [f.price for f in TravelpayoutsProvider("t").search(RETURN)] == [250]
+    assert "return_at=2027-02-21" in seen["url"] and "one_way=false" in seen["url"]
+
+
+def test_old_history_files_still_open(tmp_path):
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute(
+        "CREATE TABLE checks (id INTEGER PRIMARY KEY, checked_at TEXT, provider TEXT, origin TEXT,"
+        " destination TEXT, depart TEXT, currency TEXT, price REAL, airline TEXT, departs_at TEXT)"
+    )
+    old.execute(
+        "INSERT INTO checks VALUES (1, '2027-01-01T00:00:00+00:00', 'sample', 'BOM', 'DXB',"
+        " '2027-02', 'USD', 99, 'S1', '2027-02-03T06:00:00+00:00')"
+    )
+    old.commit()
+    old.close()
+    with Store(path) as store:
+        assert [price for _, price in store.history("sample", ROUTE)] == [99]

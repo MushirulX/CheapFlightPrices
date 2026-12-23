@@ -27,10 +27,11 @@ def check(route: Route, provider, store: Store, target: float | None = None) -> 
     past = [price for _, price in store.history(provider.name, route)]
     store.add(provider.name, route, best)
     stops = "direct" if best.stops == 0 else f"{best.stops} stop{'s' if best.stops > 1 else ''}"
+    back = f", back {best.returns_at:%d %b}" if best.returns_at else ""
     note = " [sample data, not a real price]" if provider.name == "sample" else ""
     print(
         f"{route}: {best.price:.2f} {route.currency}, {best.airline}, "
-        f"{best.departs_at:%d %b %H:%M}, {stops}{note}"
+        f"{best.departs_at:%d %b %H:%M}{back}, {stops}{note}"
     )
     why = reasons(best.price, past, target)
     for reason in why:
@@ -46,7 +47,10 @@ def load_watchlist(path: str) -> list[tuple[Route, float | None]]:
     if not entries:
         raise ValueError(f"{path} has no [[route]] entries")
     return [
-        (Route(e["from"], e["to"], e["depart"], e.get("currency", "USD")), e.get("below"))
+        (
+            Route(e["from"], e["to"], e["depart"], e.get("currency", "USD"), e.get("back")),
+            e.get("below"),
+        )
         for e in entries
     ]
 
@@ -61,6 +65,7 @@ def _parser() -> argparse.ArgumentParser:
     route.add_argument("origin", help="airport or city code, such as BOM")
     route.add_argument("destination")
     route.add_argument("depart", help="2027-02 for a whole month, or 2027-02-14")
+    route.add_argument("--back", help="return month or day, for a return trip")
     route.add_argument("--currency", default="USD")
 
     one = commands.add_parser("check", parents=[route], help="check one route now")
@@ -86,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
                         failed += 1
                 return 1 if failed else 0
 
-            route = Route(args.origin, args.destination, args.depart, args.currency)
+            route = Route(args.origin, args.destination, args.depart, args.currency, args.back)
             if args.command == "history":
                 rows = store.history(args.provider, route)
                 for at, price in rows:

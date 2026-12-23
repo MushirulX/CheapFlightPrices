@@ -8,12 +8,16 @@ _WHEN = re.compile(r"\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?")
 
 @dataclass(frozen=True)
 class Route:
-    """One trip to watch. `depart` is a day (2027-02-14) or a whole month (2027-02)."""
+    """One trip to watch. `depart` is a day (2027-02-14) or a whole month (2027-02).
+
+    With `back`, prices are for the whole return trip. Without it, they are one way.
+    """
 
     origin: str
     destination: str
     depart: str
     currency: str = "USD"
+    back: str | None = None
 
     def __post_init__(self):
         for field in ("origin", "destination", "currency"):
@@ -23,11 +27,19 @@ class Route:
             object.__setattr__(self, field, code)
         if self.origin == self.destination:
             raise ValueError("origin and destination are the same")
-        if not _WHEN.fullmatch(self.depart):
-            raise ValueError(f"depart must look like 2027-02 or 2027-02-14, got {self.depart!r}")
+        for field in ("depart", "back"):
+            when = getattr(self, field)
+            if when is not None and not _WHEN.fullmatch(when):
+                raise ValueError(f"{field} must look like 2027-02 or 2027-02-14, got {when!r}")
+        if self.back:
+            if len(self.back) != len(self.depart):
+                raise ValueError("depart and back must both be days, or both be months")
+            if self.back < self.depart:
+                raise ValueError("back is before depart")
 
     def __str__(self):
-        return f"{self.origin} -> {self.destination}, {self.depart}"
+        trip = f"{self.origin} -> {self.destination}, {self.depart}"
+        return f"{trip}, back {self.back}" if self.back else trip
 
 
 @dataclass(frozen=True)
@@ -37,3 +49,4 @@ class Fare:
     departs_at: datetime
     stops: int
     link: str = ""
+    returns_at: datetime | None = None

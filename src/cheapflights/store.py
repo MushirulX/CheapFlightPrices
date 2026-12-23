@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS checks (
     currency TEXT NOT NULL,
     price REAL NOT NULL,
     airline TEXT NOT NULL,
-    departs_at TEXT NOT NULL
+    departs_at TEXT NOT NULL,
+    back TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS checks_route
     ON checks (provider, origin, destination, depart, currency, checked_at);
@@ -28,6 +29,10 @@ class Store:
     def __init__(self, path: str | Path):
         self._db = sqlite3.connect(path)
         self._db.executescript(_SCHEMA)
+        columns = {row[1] for row in self._db.execute("PRAGMA table_info(checks)")}
+        if "back" not in columns:  # files made before return trips existed
+            with self._db:
+                self._db.execute("ALTER TABLE checks ADD COLUMN back TEXT NOT NULL DEFAULT ''")
 
     def __enter__(self):
         return self
@@ -40,7 +45,7 @@ class Store:
         with self._db:
             self._db.execute(
                 "INSERT INTO checks (checked_at, provider, origin, destination, depart, currency,"
-                " price, airline, departs_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " price, airline, departs_at, back) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     at.isoformat(timespec="seconds"),
                     provider,
@@ -51,6 +56,7 @@ class Store:
                     fare.price,
                     fare.airline,
                     fare.departs_at.isoformat(),
+                    route.back or "",
                 ),
             )
 
@@ -58,7 +64,15 @@ class Store:
         """Cheapest price at each past check, oldest first. Providers are never mixed."""
         rows = self._db.execute(
             "SELECT checked_at, price FROM checks WHERE provider = ? AND origin = ?"
-            " AND destination = ? AND depart = ? AND currency = ? ORDER BY checked_at, id",
-            (provider, route.origin, route.destination, route.depart, route.currency),
+            " AND destination = ? AND depart = ? AND currency = ? AND back = ?"
+            " ORDER BY checked_at, id",
+            (
+                provider,
+                route.origin,
+                route.destination,
+                route.depart,
+                route.currency,
+                route.back or "",
+            ),
         )
         return [(datetime.fromisoformat(at), price) for at, price in rows]
