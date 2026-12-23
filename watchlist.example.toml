@@ -1,0 +1,12 @@
+# Copy to watchlist.toml, then: cheapflights run watchlist.toml
+
+[[route]]
+from = "BOM"
+to = "DXB"
+depart = "2027-02"
+below = 150
+
+[[route]]
+from = "DEL"
+to = "SIN"
+depart = "2027-03-10"
